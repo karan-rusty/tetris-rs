@@ -1,4 +1,4 @@
-use crate::board::{HEIGHT, WIDTH};
+use crate::board::{HEIGHT, WIDTH, collides};
 use crate::piece::{SHAPES, rotate};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
@@ -72,5 +72,30 @@ impl Game {
     pub fn piece(&self) -> [(usize, usize); 4] {
         self.shape()
             .map(|(dx, dy)| ((self.px + dx) as usize, (self.py + dy) as usize))
+    }
+    pub fn shift(&mut self, dx: i32) {
+        let shape = self.shape();
+        if !collides(&self.board, &shape, self.px + dx, self.py) {
+            self.px += dx;
+        }
+    }
+    pub fn soft_drop(&mut self) {
+        let shape = self.shape();
+        if !collides(&self.board, &shape, self.px, self.py + 1) {
+            self.py += 1;
+        }
+    }
+    pub fn rotate_cw(&mut self) {
+        let mut turned = self.base();
+        for _ in 0..=self.rot {
+            turned = rotate(&turned);
+        }
+        if !collides(&self.board, &turned, self.px, self.py) {
+            self.rot += 1;
+        }
+    }
+    pub fn blocked(&self) -> bool {
+        let shape = self.shape();
+        collides(&self.board, &shape, self.px, self.py)
     }
 }

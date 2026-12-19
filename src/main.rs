@@ -11,7 +11,6 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use game::Game;
-use piece::rotate;
 use ratatui::backend::CrosstermBackend;
 use ratatui::layout::{Constraint, Layout};
 use ratatui::style::{Color, Style};
@@ -79,8 +78,6 @@ fn main() {
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout())).unwrap();
     let mut game = Game::new(cli.seed);
     loop {
-        let base = game.base();
-        let shape = game.shape();
         if event::poll(Duration::from_millis(10)).unwrap() {
             if let Event::Key(key) = event::read().unwrap() {
                 if key.kind == KeyEventKind::Press {
@@ -98,31 +95,17 @@ fn main() {
                             game.reset_bag();
                             game.game_over = false;
                         }
-                        KeyCode::Left if !collides(&game.board, &shape, game.px - 1, game.py) => {
-                            game.px -= 1;
-                        }
-                        KeyCode::Right if !collides(&game.board, &shape, game.px + 1, game.py) => {
-                            game.px += 1;
-                        }
-                        KeyCode::Down if !collides(&game.board, &shape, game.px, game.py + 1) => {
-                            game.py += 1;
-                        }
-                        KeyCode::Up => {
-                            let mut turned = base;
-                            for _ in 0..=game.rot {
-                                turned = rotate(&turned);
-                            }
-                            if !collides(&game.board, &turned, game.px, game.py) {
-                                game.rot += 1;
-                            }
-                        }
+                        KeyCode::Left => game.shift(-1),
+                        KeyCode::Right => game.shift(1),
+                        KeyCode::Down => game.soft_drop(),
+                        KeyCode::Up => game.rotate_cw(),
                         _ => {}
                     }
                 }
             }
         }
         let piece = game.piece();
-        if collides(&game.board, &shape, game.px, game.py) {
+        if game.blocked() {
             game.game_over = true;
         }
         terminal
@@ -147,6 +130,7 @@ fn main() {
             sleep(Duration::from_millis(50));
             continue;
         }
+        let shape = game.shape();
         if !collides(&game.board, &shape, game.px, game.py + 1) {
             game.py += 1;
         } else {
