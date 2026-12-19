@@ -1,3 +1,9 @@
+use crossterm::{
+    event::{self, Event, KeyCode, KeyEventKind},
+    execute,
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+};
+use std::io::{Write, stdout};
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -5,6 +11,8 @@ const WIDTH: usize = 10;
 const HEIGHT: usize = 20;
 
 fn main() {
+    enable_raw_mode().unwrap();
+    execute!(stdout(), EnterAlternateScreen).unwrap();
     let mut board = [[0u8; WIDTH]; HEIGHT];
     let shapes: [[(i32, i32); 4]; 3] = [
         [(0, 0), (-1, 1), (0, 1), (1, 1)],
@@ -16,6 +24,13 @@ fn main() {
     let mut lines = 0;
     let mut score = 0;
     loop {
+        if event::poll(Duration::from_millis(10)).unwrap() {
+            if let Event::Key(key) = event::read().unwrap() {
+                if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('q') {
+                    break;
+                }
+            }
+        }
         print!("\x1b[2J\x1b[H");
         println!("lines: {}  score: {}", lines, score);
         let shape = shapes[next % shapes.len()];
@@ -38,6 +53,7 @@ fn main() {
             }
             println!("|");
         }
+        stdout().flush().unwrap();
         if can_fall {
             py += 1;
         } else {
@@ -59,4 +75,6 @@ fn main() {
         }
         sleep(Duration::from_millis(300));
     }
+    execute!(stdout(), LeaveAlternateScreen).unwrap();
+    disable_raw_mode().unwrap();
 }
