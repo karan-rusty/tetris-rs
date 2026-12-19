@@ -21,28 +21,18 @@ use std::io::stdout;
 use std::thread::sleep;
 use std::time::Duration;
 
-fn main() {
+fn main() -> anyhow::Result<()> {
     let cli = cli::parse();
     if cli.selftest {
-        match selftest::run() {
-            Ok(n) => println!("selftest ok checks={n}"),
-            Err(e) => {
-                eprintln!("selftest failed: {e}");
-                std::process::exit(1);
-            }
-        }
-        return;
+        let n = selftest::run().map_err(anyhow::Error::msg)?;
+        println!("selftest ok checks={n}");
+        return Ok(());
     }
     if let Some(path) = &cli.replay {
-        let result = replay::load(path).and_then(|r| replay::run(&r));
-        match result {
-            Ok(game) => println!("replay ok lines={} score={}", game.lines, game.score),
-            Err(e) => {
-                eprintln!("replay error: {e}");
-                std::process::exit(2);
-            }
-        }
-        return;
+        let r = replay::load(path).map_err(anyhow::Error::msg)?;
+        let game = replay::run(&r).map_err(anyhow::Error::msg)?;
+        println!("replay ok lines={} score={}", game.lines, game.score);
+        return Ok(());
     }
     enable_raw_mode().unwrap();
     execute!(stdout(), EnterAlternateScreen).unwrap();
@@ -107,4 +97,5 @@ fn main() {
     }
     execute!(stdout(), LeaveAlternateScreen).unwrap();
     disable_raw_mode().unwrap();
+    Ok(())
 }
