@@ -1,3 +1,4 @@
+// show game over and r to
 use clap::Parser;
 use crossterm::{
     event::{self, Event, KeyCode, KeyEventKind},
@@ -52,16 +53,21 @@ fn draw(
     level: usize,
     score: usize,
     paused: bool,
+    game_over: bool,
 ) {
     let area = frame.area();
     let rows = Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).split(area);
+    let status = if game_over {
+        "  GAME OVER - r restarts"
+    } else if paused {
+        "  PAUSED"
+    } else {
+        ""
+    };
     frame.render_widget(
         Paragraph::new(format!(
             "lines: {}  level: {}  score: {}{}",
-            lines,
-            level,
-            score,
-            if paused { "  PAUSED" } else { "" }
+            lines, level, score, status
         )),
         rows[0],
     );
@@ -109,6 +115,7 @@ fn main() {
     let mut level = 1;
     let mut score = 0;
     let mut paused = false;
+    let mut game_over = false;
     loop {
         let base = shapes[next];
         let mut shape = base;
@@ -120,7 +127,20 @@ fn main() {
                 if key.kind == KeyEventKind::Press {
                     match key.code {
                         KeyCode::Char('q') => break,
-                        KeyCode::Char('p') => paused = !paused,
+                        KeyCode::Char('p') if !game_over => paused = !paused,
+                        KeyCode::Char('r') if game_over => {
+                            board = [[0u8; WIDTH]; HEIGHT];
+                            lines = 0;
+                            level = 1;
+                            score = 0;
+                            px = 4;
+                            py = 0;
+                            rot = 0;
+                            bag = (0..shapes.len()).collect();
+                            bag.shuffle(&mut rng);
+                            next = bag.pop().unwrap();
+                            game_over = false;
+                        }
                         KeyCode::Left if !collides(&board, &shape, px - 1, py) => px -= 1,
                         KeyCode::Right if !collides(&board, &shape, px + 1, py) => px += 1,
                         KeyCode::Down if !collides(&board, &shape, px, py + 1) => py += 1,
@@ -140,11 +160,19 @@ fn main() {
         }
         let piece = shape.map(|(dx, dy)| ((px + dx) as usize, (py + dy) as usize));
         if collides(&board, &shape, px, py) {
-            break;
+            game_over = true;
         }
         terminal
-            .draw(|frame| draw(frame, &board, &piece, lines, level, score, paused))
+            .draw(|frame| {
+                draw(
+                    frame, &board, &piece, lines, level, score, paused, game_over,
+                )
+            })
             .unwrap();
+        if game_over {
+            sleep(Duration::from_millis(50));
+            continue;
+        }
         if paused {
             sleep(Duration::from_millis(50));
             continue;
