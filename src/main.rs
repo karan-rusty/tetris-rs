@@ -2,8 +2,9 @@ mod board;
 mod game;
 mod piece;
 mod score;
+mod selftest;
 
-use board::{HEIGHT, WIDTH, collides};
+use board::{HEIGHT, WIDTH};
 use clap::Parser;
 use crossterm::{
     event::{self, Event, KeyCode, KeyEventKind},
@@ -25,6 +26,8 @@ use std::time::Duration;
 struct Cli {
     #[arg(long, default_value_t = 42)]
     seed: u64,
+    #[arg(long)]
+    selftest: bool,
 }
 
 fn draw(
@@ -73,6 +76,16 @@ fn draw(
 
 fn main() {
     let cli = Cli::parse();
+    if cli.selftest {
+        match selftest::run() {
+            Ok(n) => println!("selftest ok checks={n}"),
+            Err(e) => {
+                eprintln!("selftest failed: {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     enable_raw_mode().unwrap();
     execute!(stdout(), EnterAlternateScreen).unwrap();
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout())).unwrap();
@@ -130,33 +143,7 @@ fn main() {
             sleep(Duration::from_millis(50));
             continue;
         }
-        let shape = game.shape();
-        if !collides(&game.board, &shape, game.px, game.py + 1) {
-            game.py += 1;
-        } else {
-            for (x, y) in piece {
-                game.board[y][x] = 1;
-            }
-            let mut cleared = 0;
-            for y in 0..HEIGHT {
-                if game.board[y].iter().all(|&c| c != 0) {
-                    for yy in (1..=y).rev() {
-                        game.board[yy] = game.board[yy - 1];
-                    }
-                    game.board[0] = [0; WIDTH];
-                    cleared += 1;
-                }
-            }
-            if cleared > 0 {
-                game.score += score::points(cleared, game.level);
-                game.lines += cleared;
-                game.level = game.lines / 10 + 1;
-            }
-            game.next_piece();
-            game.rot = 0;
-            game.px = 4;
-            game.py = 0;
-        }
+        game.tick();
         let speed = 300u64.saturating_sub((game.level as u64 - 1) * 40).max(80);
         sleep(Duration::from_millis(speed));
     }

@@ -98,4 +98,39 @@ impl Game {
         let shape = self.shape();
         collides(&self.board, &shape, self.px, self.py)
     }
+
+    pub fn clear_lines(&mut self) {
+        let mut cleared = 0;
+        for y in 0..HEIGHT {
+            if self.board[y].iter().all(|&c| c != 0) {
+                for yy in (1..=y).rev() {
+                    self.board[yy] = self.board[yy - 1];
+                }
+                self.board[0] = [0; WIDTH];
+                cleared += 1;
+            }
+        }
+        if cleared > 0 {
+            self.score += crate::score::points(cleared, self.level);
+            self.lines += cleared;
+            self.level = self.lines / 10 + 1;
+        }
+    }
+
+    pub fn tick(&mut self) {
+        let shape = self.shape();
+        if !collides(&self.board, &shape, self.px, self.py + 1) {
+            self.py += 1;
+            return;
+        }
+        let piece = self.piece();
+        for (x, y) in piece {
+            self.board[y][x] = 1;
+        }
+        self.clear_lines();
+        self.next_piece();
+        self.rot = 0;
+        self.px = 4;
+        self.py = 0;
+    }
 }
