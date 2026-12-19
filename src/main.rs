@@ -10,6 +10,20 @@ use std::time::Duration;
 const WIDTH: usize = 10;
 const HEIGHT: usize = 20;
 
+fn collides(board: &[[u8; WIDTH]; HEIGHT], shape: &[(i32, i32); 4], px: i32, py: i32) -> bool {
+    for &(dx, dy) in shape {
+        let x = px + dx;
+        let y = py + dy;
+        if x < 0 || x >= WIDTH as i32 || y >= HEIGHT as i32 {
+            return true;
+        }
+        if y >= 0 && board[y as usize][x as usize] != 0 {
+            return true;
+        }
+    }
+    false
+}
+
 fn main() {
     enable_raw_mode().unwrap();
     execute!(stdout(), EnterAlternateScreen).unwrap();
@@ -20,30 +34,31 @@ fn main() {
         [(-1, 0), (0, 0), (1, 0), (2, 0)],
     ];
     let mut next = 0usize;
-    let mut py = 0usize;
-    let mut lines = 0;
+    let mut px = 4i32;
+    let mut py = 0i32;
+    let mut lines = 0i32;
     let mut score = 0;
     loop {
+        let shape = shapes[next % shapes.len()];
         if event::poll(Duration::from_millis(10)).unwrap() {
             if let Event::Key(key) = event::read().unwrap() {
-                if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('q') {
-                    break;
+                if key.kind == KeyEventKind::Press {
+                    match key.code {
+                        KeyCode::Char('q') => break,
+                        KeyCode::Left if !collides(&board, &shape, px - 1, py) => px -= 1,
+                        KeyCode::Right if !collides(&board, &shape, px + 1, py) => px += 1,
+                        KeyCode::Down if !collides(&board, &shape, px, py + 1) => py += 1,
+                        _ => {}
+                    }
                 }
             }
         }
         print!("\x1b[2J\x1b[H");
         println!("lines: {}  score: {}", lines, score);
-        let shape = shapes[next % shapes.len()];
-        let piece = shape.map(|(dx, dy)| ((4 + dx) as usize, (py as i32 + dy) as usize));
-        if piece.iter().any(|&(x, y)| board[y][x] != 0) {
+        let piece = shape.map(|(dx, dy)| ((px + dx) as usize, (py + dy) as usize));
+        if collides(&board, &shape, px, py) {
             println!("game over");
             break;
-        }
-        let mut can_fall = true;
-        for (x, y) in piece {
-            if y + 1 >= HEIGHT || board[y + 1][x] != 0 {
-                can_fall = false;
-            }
         }
         for y in 0..HEIGHT {
             print!("|");
@@ -54,7 +69,7 @@ fn main() {
             println!("|");
         }
         stdout().flush().unwrap();
-        if can_fall {
+        if !collides(&board, &shape, px, py + 1) {
             py += 1;
         } else {
             for (x, y) in piece {
@@ -71,6 +86,7 @@ fn main() {
                 }
             }
             next += 1;
+            px = 4;
             py = 0;
         }
         sleep(Duration::from_millis(300));
