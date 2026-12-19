@@ -6,7 +6,13 @@ use crossterm::{
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
-use std::io::{Write, stdout};
+use ratatui::backend::CrosstermBackend;
+use ratatui::layout::{Constraint, Layout};
+use ratatui::style::{Color, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::{Frame, Terminal};
+use std::io::stdout;
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -31,9 +37,41 @@ fn rotate(shape: &[(i32, i32); 4]) -> [(i32, i32); 4] {
     shape.map(|(x, y)| (-y, x))
 }
 
+fn draw(
+    frame: &mut Frame,
+    board: &[[u8; WIDTH]; HEIGHT],
+    piece: &[(usize, usize); 4],
+    lines: usize,
+    score: usize,
+) {
+    let area = frame.area();
+    let rows = Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).split(area);
+    frame.render_widget(
+        Paragraph::new(format!("lines: {}  score: {}", lines, score)),
+        rows[0],
+    );
+    let mut text = Vec::new();
+    for y in 0..HEIGHT {
+        let mut cells = Vec::new();
+        for x in 0..WIDTH {
+            let filled = board[y][x] != 0 || piece.contains(&(x, y));
+            let style = if filled {
+                Style::default().fg(Color::DarkGray)
+            } else {
+                Style::default().fg(Color::DarkGray)
+            };
+            cells.push(Span::styled(if filled { "##" } else { " " }, style));
+        }
+        text.push(Line::from(cells));
+    }
+    let block = Block::default().borders(Borders::ALL).title("trp");
+    frame.render_widget(Paragraph::new(text).block(block), rows[1]);
+}
+
 fn main() {
     enable_raw_mode().unwrap();
     execute!(stdout(), EnterAlternateScreen).unwrap();
+    let mut terminal = Terminal::new(CrosstermBackend::new(stdout())).unwrap();
     let mut board = [[0u8; WIDTH]; HEIGHT];
     let shapes: [[(i32, i32); 4]; 7] = [
         [(0, 0), (1, 0), (2, 0), (3, 0)],
@@ -51,7 +89,7 @@ fn main() {
     let mut rot = 0usize;
     let mut px = 4i32;
     let mut py = 0i32;
-    let mut lines = 0i32;
+    let mut lines = 0usize;
     let mut score = 0;
     loop {
         let base = shapes[next];
@@ -81,22 +119,13 @@ fn main() {
                 }
             }
         }
-        print!("\x1b[2J\x1b[H");
-        println!("lines: {}  score: {}", lines, score);
         let piece = shape.map(|(dx, dy)| ((px + dx) as usize, (py + dy) as usize));
         if collides(&board, &shape, px, py) {
-            println!("game over");
             break;
         }
-        for y in 0..HEIGHT {
-            print!("|");
-            for x in 0..WIDTH {
-                let filled = board[y][x] != 0 || piece.contains(&(x, y));
-                print!("{}", if filled { "#" } else { "." });
-            }
-            println!("|");
-        }
-        stdout().flush().unwrap();
+        terminal
+            .draw(|frame| draw(frame, &board, &piece, lines, score))
+            .unwrap();
         if !collides(&board, &shape, px, py + 1) {
             py += 1;
         } else {
