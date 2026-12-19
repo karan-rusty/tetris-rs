@@ -1,4 +1,7 @@
 mod board;
+mod game;
+mod piece;
+mod score;
 
 use board::{HEIGHT, WIDTH, collides};
 use clap::Parser;
@@ -7,9 +10,8 @@ use crossterm::{
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
-use rand::SeedableRng;
-use rand::rngs::StdRng;
-use rand::seq::SliceRandom;
+use game::Game;
+use piece::rotate;
 use ratatui::backend::CrosstermBackend;
 use ratatui::layout::{Constraint, Layout};
 use ratatui::style::{Color, Style};
@@ -24,10 +26,6 @@ use std::time::Duration;
 struct Cli {
     #[arg(long, default_value_t = 42)]
     seed: u64,
-}
-
-fn rotate(shape: &[(i32, i32); 4]) -> [(i32, i32); 4] {
-    shape.map(|(x, y)| (-y, x))
 }
 
 fn draw(
@@ -80,19 +78,7 @@ fn main() {
     execute!(stdout(), EnterAlternateScreen).unwrap();
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout())).unwrap();
     let mut board = [[0u8; WIDTH]; HEIGHT];
-    let shapes: [[(i32, i32); 4]; 7] = [
-        [(0, 0), (1, 0), (2, 0), (3, 0)],
-        [(0, 0), (1, 0), (0, 1), (1, 1)],
-        [(0, 0), (-1, 1), (0, 1), (1, 1)],
-        [(0, 0), (1, 0), (-1, 1), (0, 1)],
-        [(-1, 0), (0, 0), (0, 1), (1, 1)],
-        [(0, 0), (0, 1), (1, 1), (2, 1)],
-        [(0, 0), (0, 1), (-1, 1), (-2, 1)],
-    ];
-    let mut rng = StdRng::seed_from_u64(cli.seed);
-    let mut bag: Vec<usize> = (0..shapes.len()).collect();
-    bag.shuffle(&mut rng);
-    let mut next = bag.pop().unwrap();
+    let mut game = Game::new(cli.seed);
     let mut rot = 0usize;
     let mut px = 4i32;
     let mut py = 0i32;
@@ -102,7 +88,7 @@ fn main() {
     let mut paused = false;
     let mut game_over = false;
     loop {
-        let base = shapes[next];
+        let base = game.base();
         let mut shape = base;
         for _ in 0..rot {
             shape = rotate(&shape);
@@ -121,9 +107,7 @@ fn main() {
                             px = 4;
                             py = 0;
                             rot = 0;
-                            bag = (0..shapes.len()).collect();
-                            bag.shuffle(&mut rng);
-                            next = bag.pop().unwrap();
+                            game.reset_bag();
                             game_over = false;
                         }
                         KeyCode::Left if !collides(&board, &shape, px - 1, py) => px -= 1,
@@ -179,22 +163,11 @@ fn main() {
                 }
             }
             if cleared > 0 {
-                let base = match cleared {
-                    1 => 100,
-                    2 => 300,
-                    3 => 500,
-                    4 => 800,
-                    _ => 0,
-                };
-                score += base * level;
+                score += score::points(cleared, level);
                 lines += cleared;
                 level = lines / 10 + 1;
             }
-            if bag.is_empty() {
-                bag = (0..shapes.len()).collect();
-                bag.shuffle(&mut rng);
-            }
-            next = bag.pop().unwrap();
+            game.next_piece();
             rot = 0;
             px = 4;
             py = 0;
