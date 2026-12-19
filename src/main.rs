@@ -3,6 +3,7 @@ mod cli;
 mod game;
 mod piece;
 mod render;
+mod replay;
 mod score;
 mod selftest;
 
@@ -28,6 +29,17 @@ fn main() {
             Err(e) => {
                 eprintln!("selftest failed: {e}");
                 std::process::exit(1);
+            }
+        }
+        return;
+    }
+    if let Some(path) = &cli.replay {
+        let result = replay::load(path).and_then(|r| replay::run(&r));
+        match result {
+            Ok(game) => println!("replay ok lines={} score={}", game.lines, game.score),
+            Err(e) => {
+                eprintln!("replay error: {e}");
+                std::process::exit(2);
             }
         }
         return;

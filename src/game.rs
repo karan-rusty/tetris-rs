@@ -133,4 +133,11 @@ impl Game {
         self.px = 4;
         self.py = 0;
     }
+
+    pub fn hard_drop(&mut self) {
+        while !collides(&self.board, &self.shape(), self.px, self.py + 1) {
+            self.py += 1;
+        }
+        self.tick();
+    }
 }

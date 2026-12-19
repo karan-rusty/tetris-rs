@@ -5,6 +5,8 @@ pub struct Cli {
     pub seed: u64,
     #[arg(long)]
     pub selftest: bool,
+    #[arg(long)]
+    pub replay: Option<String>,
 }
 pub fn parse() -> Cli {
     Cli::parse()
