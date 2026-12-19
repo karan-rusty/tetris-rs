@@ -1,10 +1,13 @@
-use crate::piece::SHAPES;
+use crate::piece::{SHAPES, rotate};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
 
 pub struct Game {
     pub next: usize,
+    pub px: i32,
+    pub py: i32,
+    pub rot: usize,
     bag: Vec<usize>,
     rng: StdRng,
 }
@@ -14,6 +17,9 @@ impl Game {
         let mut rng = StdRng::seed_from_u64(seed);
         let mut game = Self {
             next: 0,
+            px: 4,
+            py: 0,
+            rot: 0,
             bag: Vec::new(),
             rng,
         };
@@ -40,5 +46,18 @@ impl Game {
 
     pub fn base(&self) -> [(i32, i32); 4] {
         SHAPES[self.next]
+    }
+
+    pub fn shape(&self) -> [(i32, i32); 4] {
+        let mut shape = self.base();
+        for _ in 0..self.rot {
+            shape = rotate(&shape);
+        }
+        shape
+    }
+
+    pub fn piece(&self) -> [(usize, usize); 4] {
+        self.shape()
+            .map(|(dx, dy)| ((self.px + dx) as usize, (self.py + dy) as usize))
     }
 }

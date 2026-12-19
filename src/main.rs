@@ -79,9 +79,6 @@ fn main() {
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout())).unwrap();
     let mut board = [[0u8; WIDTH]; HEIGHT];
     let mut game = Game::new(cli.seed);
-    let mut rot = 0usize;
-    let mut px = 4i32;
-    let mut py = 0i32;
     let mut lines = 0;
     let mut level = 1;
     let mut score = 0;
@@ -89,10 +86,7 @@ fn main() {
     let mut game_over = false;
     loop {
         let base = game.base();
-        let mut shape = base;
-        for _ in 0..rot {
-            shape = rotate(&shape);
-        }
+        let shape = game.shape();
         if event::poll(Duration::from_millis(10)).unwrap() {
             if let Event::Key(key) = event::read().unwrap() {
                 if key.kind == KeyEventKind::Press {
@@ -104,22 +98,28 @@ fn main() {
                             lines = 0;
                             level = 1;
                             score = 0;
-                            px = 4;
-                            py = 0;
-                            rot = 0;
+                            game.px = 4;
+                            game.py = 0;
+                            game.rot = 0;
                             game.reset_bag();
                             game_over = false;
                         }
-                        KeyCode::Left if !collides(&board, &shape, px - 1, py) => px -= 1,
-                        KeyCode::Right if !collides(&board, &shape, px + 1, py) => px += 1,
-                        KeyCode::Down if !collides(&board, &shape, px, py + 1) => py += 1,
+                        KeyCode::Left if !collides(&board, &shape, game.px - 1, game.py) => {
+                            game.px -= 1;
+                        }
+                        KeyCode::Right if !collides(&board, &shape, game.px + 1, game.py) => {
+                            game.px += 1;
+                        }
+                        KeyCode::Down if !collides(&board, &shape, game.px, game.py + 1) => {
+                            game.py += 1;
+                        }
                         KeyCode::Up => {
                             let mut turned = base;
-                            for _ in 0..=rot {
+                            for _ in 0..=game.rot {
                                 turned = rotate(&turned);
                             }
-                            if !collides(&board, &turned, px, py) {
-                                rot += 1;
+                            if !collides(&board, &turned, game.px, game.py) {
+                                game.rot += 1;
                             }
                         }
                         _ => {}
@@ -127,8 +127,8 @@ fn main() {
                 }
             }
         }
-        let piece = shape.map(|(dx, dy)| ((px + dx) as usize, (py + dy) as usize));
-        if collides(&board, &shape, px, py) {
+        let piece = game.piece();
+        if collides(&board, &shape, game.px, game.py) {
             game_over = true;
         }
         terminal
@@ -146,8 +146,8 @@ fn main() {
             sleep(Duration::from_millis(50));
             continue;
         }
-        if !collides(&board, &shape, px, py + 1) {
-            py += 1;
+        if !collides(&board, &shape, game.px, game.py + 1) {
+            game.py += 1;
         } else {
             for (x, y) in piece {
                 board[y][x] = 1;
@@ -168,9 +168,9 @@ fn main() {
                 level = lines / 10 + 1;
             }
             game.next_piece();
-            rot = 0;
-            px = 4;
-            py = 0;
+            game.rot = 0;
+            game.px = 4;
+            game.py = 0;
         }
         let speed = 300u64.saturating_sub((level as u64 - 1) * 40).max(80);
         sleep(Duration::from_millis(speed));
