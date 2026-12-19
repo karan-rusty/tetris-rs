@@ -77,13 +77,7 @@ fn main() {
     enable_raw_mode().unwrap();
     execute!(stdout(), EnterAlternateScreen).unwrap();
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout())).unwrap();
-    let mut board = [[0u8; WIDTH]; HEIGHT];
     let mut game = Game::new(cli.seed);
-    let mut lines = 0;
-    let mut level = 1;
-    let mut score = 0;
-    let mut paused = false;
-    let mut game_over = false;
     loop {
         let base = game.base();
         let shape = game.shape();
@@ -92,25 +86,25 @@ fn main() {
                 if key.kind == KeyEventKind::Press {
                     match key.code {
                         KeyCode::Char('q') => break,
-                        KeyCode::Char('p') if !game_over => paused = !paused,
-                        KeyCode::Char('r') if game_over => {
-                            board = [[0u8; WIDTH]; HEIGHT];
-                            lines = 0;
-                            level = 1;
-                            score = 0;
+                        KeyCode::Char('p') if !game.game_over => game.paused = !game.paused,
+                        KeyCode::Char('r') if game.game_over => {
+                            game.board = [[0u8; WIDTH]; HEIGHT];
+                            game.lines = 0;
+                            game.level = 1;
+                            game.score = 0;
                             game.px = 4;
                             game.py = 0;
                             game.rot = 0;
                             game.reset_bag();
-                            game_over = false;
+                            game.game_over = false;
                         }
-                        KeyCode::Left if !collides(&board, &shape, game.px - 1, game.py) => {
+                        KeyCode::Left if !collides(&game.board, &shape, game.px - 1, game.py) => {
                             game.px -= 1;
                         }
-                        KeyCode::Right if !collides(&board, &shape, game.px + 1, game.py) => {
+                        KeyCode::Right if !collides(&game.board, &shape, game.px + 1, game.py) => {
                             game.px += 1;
                         }
-                        KeyCode::Down if !collides(&board, &shape, game.px, game.py + 1) => {
+                        KeyCode::Down if !collides(&game.board, &shape, game.px, game.py + 1) => {
                             game.py += 1;
                         }
                         KeyCode::Up => {
@@ -118,7 +112,7 @@ fn main() {
                             for _ in 0..=game.rot {
                                 turned = rotate(&turned);
                             }
-                            if !collides(&board, &turned, game.px, game.py) {
+                            if !collides(&game.board, &turned, game.px, game.py) {
                                 game.rot += 1;
                             }
                         }
@@ -128,51 +122,58 @@ fn main() {
             }
         }
         let piece = game.piece();
-        if collides(&board, &shape, game.px, game.py) {
-            game_over = true;
+        if collides(&game.board, &shape, game.px, game.py) {
+            game.game_over = true;
         }
         terminal
             .draw(|frame| {
                 draw(
-                    frame, &board, &piece, lines, level, score, paused, game_over,
+                    frame,
+                    &game.board,
+                    &piece,
+                    game.lines,
+                    game.level,
+                    game.score,
+                    game.paused,
+                    game.game_over,
                 )
             })
             .unwrap();
-        if game_over {
+        if game.game_over {
             sleep(Duration::from_millis(50));
             continue;
         }
-        if paused {
+        if game.paused {
             sleep(Duration::from_millis(50));
             continue;
         }
-        if !collides(&board, &shape, game.px, game.py + 1) {
+        if !collides(&game.board, &shape, game.px, game.py + 1) {
             game.py += 1;
         } else {
             for (x, y) in piece {
-                board[y][x] = 1;
+                game.board[y][x] = 1;
             }
             let mut cleared = 0;
             for y in 0..HEIGHT {
-                if board[y].iter().all(|&c| c != 0) {
+                if game.board[y].iter().all(|&c| c != 0) {
                     for yy in (1..=y).rev() {
-                        board[yy] = board[yy - 1];
+                        game.board[yy] = game.board[yy - 1];
                     }
-                    board[0] = [0; WIDTH];
+                    game.board[0] = [0; WIDTH];
                     cleared += 1;
                 }
             }
             if cleared > 0 {
-                score += score::points(cleared, level);
-                lines += cleared;
-                level = lines / 10 + 1;
+                game.score += score::points(cleared, game.level);
+                game.lines += cleared;
+                game.level = game.lines / 10 + 1;
             }
             game.next_piece();
             game.rot = 0;
             game.px = 4;
             game.py = 0;
         }
-        let speed = 300u64.saturating_sub((level as u64 - 1) * 40).max(80);
+        let speed = 300u64.saturating_sub((game.level as u64 - 1) * 40).max(80);
         sleep(Duration::from_millis(speed));
     }
     execute!(stdout(), LeaveAlternateScreen).unwrap();
