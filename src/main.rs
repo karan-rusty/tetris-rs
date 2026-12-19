@@ -1,4 +1,5 @@
 mod board;
+mod cli;
 mod game;
 mod piece;
 mod render;
@@ -6,7 +7,6 @@ mod score;
 mod selftest;
 
 use board::{HEIGHT, WIDTH};
-use clap::Parser;
 use crossterm::{
     event::{self, Event, KeyCode, KeyEventKind},
     execute,
@@ -20,16 +20,8 @@ use std::io::stdout;
 use std::thread::sleep;
 use std::time::Duration;
 
-#[derive(Parser)]
-struct Cli {
-    #[arg(long, default_value_t = 42)]
-    seed: u64,
-    #[arg(long)]
-    selftest: bool,
-}
-
 fn main() {
-    let cli = Cli::parse();
+    let cli = cli::parse();
     if cli.selftest {
         match selftest::run() {
             Ok(n) => println!("selftest ok checks={n}"),
