@@ -1,4 +1,6 @@
-// show game over and r to
+mod board;
+
+use board::{HEIGHT, WIDTH, collides};
 use clap::Parser;
 use crossterm::{
     event::{self, Event, KeyCode, KeyEventKind},
@@ -22,23 +24,6 @@ use std::time::Duration;
 struct Cli {
     #[arg(long, default_value_t = 42)]
     seed: u64,
-}
-
-const WIDTH: usize = 10;
-const HEIGHT: usize = 20;
-
-fn collides(board: &[[u8; WIDTH]; HEIGHT], shape: &[(i32, i32); 4], px: i32, py: i32) -> bool {
-    for &(dx, dy) in shape {
-        let x = px + dx;
-        let y = py + dy;
-        if x < 0 || x >= WIDTH as i32 || y >= HEIGHT as i32 {
-            return true;
-        }
-        if y >= 0 && board[y as usize][x as usize] != 0 {
-            return true;
-        }
-    }
-    false
 }
 
 fn rotate(shape: &[(i32, i32); 4]) -> [(i32, i32); 4] {
