@@ -18,24 +18,30 @@ use std::io::stdout;
 use std::thread::sleep;
 use std::time::Duration;
 
-fn main() -> anyhow::Result<()> {
-    let cli = cli::parse();
+fn main() {
+    if let Err(e) = run(cli::parse()) {
+        println!("tetris: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn run(cli: cli::Cli) -> Result<(), String> {
     if cli.selftest {
-        let n = selftest::run().map_err(anyhow::Error::msg)?;
+        let n = selftest::run()?;
         println!("selftest ok checks={n}");
         return Ok(());
     }
     if let Some(path) = &cli.replay {
-        let r = replay::load(path).map_err(anyhow::Error::msg)?;
-        let game = replay::run(&r).map_err(anyhow::Error::msg)?;
+        let r = replay::load(path)?;
+        let game = replay::run(&r)?;
         println!(
             "replay ok lines={} score={} game_over={}",
             game.lines, game.score, game.game_over
         );
         return Ok(());
     }
-    enable_raw_mode().unwrap();
-    execute!(stdout(), EnterAlternateScreen).unwrap();
+    enable_raw_mode().map_err(|e| e.to_string())?;
+    execute!(stdout(), EnterAlternateScreen).map_err(|e| e.to_string())?;
     let mut game = Game::new(cli.seed);
     loop {
         if event::poll(Duration::from_millis(10)).unwrap() {
@@ -80,7 +86,7 @@ fn main() -> anyhow::Result<()> {
         let speed = 300u64.saturating_sub((game.level as u64 - 1) * 40).max(80);
         sleep(Duration::from_millis(speed));
     }
-    execute!(stdout(), LeaveAlternateScreen).unwrap();
-    disable_raw_mode().unwrap();
+    execute!(stdout(), LeaveAlternateScreen).map_err(|e| e.to_string())?;
+    disable_raw_mode().map_err(|e| e.to_string())?;
     Ok(())
 }

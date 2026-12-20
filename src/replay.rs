@@ -1,21 +1,38 @@
 use crate::game::Game;
-use serde::{Deserialize, Serialize};
 use std::fs;
 
-#[derive(Serialize, Deserialize)]
 pub struct Replay {
     pub seed: u64,
     pub moves: Vec<String>,
 }
 
+const MOVES: [&str; 6] = ["left", "right", "down", "roatte", "drop", "tick"];
+
 pub fn load(path: &str) -> Result<Replay, String> {
-    let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let cleaned: String = text
-        .lines()
-        .filter(|line| !line.trim_start().starts_with('#'))
-        .collect::<Vec<_>>()
-        .join("\n");
-    serde_json::from_str(&cleaned).map_err(|e| e.to_string())
+    let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    parse(&text)
+}
+
+pub fn parse(text: &str) -> Result<Replay, String> {
+    let mut seed = 42u64;
+    let mut moves = Vec::new();
+    for (i, raw) in text.lines().enumerate() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("seed ") {
+            seed = rest
+                .trim()
+                .parse()
+                .map_err(|_| format!("line {}: bad seed {}", i + 1, rest.trim()))?;
+        } else if MOVES.contains(&line) {
+            moves.push(line.to_string());
+        } else {
+            return Err(format!("line {}: unknown move {}", i + 1, line));
+        }
+    }
+    Ok(Replay { seed, moves })
 }
 
 pub fn run(replay: &Replay) -> Result<Game, String> {
