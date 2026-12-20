@@ -2,7 +2,6 @@ mod board;
 mod cli;
 mod game;
 mod piece;
-mod render;
 mod replay;
 mod score;
 mod selftest;
@@ -15,9 +14,6 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use game::Game;
-use ratatui::Terminal;
-use ratatui::backend::CrosstermBackend;
-use render::draw;
 use std::io::stdout;
 use std::thread::sleep;
 use std::time::Duration;
@@ -40,7 +36,6 @@ fn main() -> anyhow::Result<()> {
     }
     enable_raw_mode().unwrap();
     execute!(stdout(), EnterAlternateScreen).unwrap();
-    let mut terminal = Terminal::new(CrosstermBackend::new(stdout())).unwrap();
     let mut game = Game::new(cli.seed);
     loop {
         if event::poll(Duration::from_millis(10)).unwrap() {
@@ -69,24 +64,10 @@ fn main() -> anyhow::Result<()> {
                 }
             }
         }
-        let piece = game.piece();
         if game.blocked() {
             game.game_over = true;
         }
-        terminal
-            .draw(|frame| {
-                draw(
-                    frame,
-                    &game.board,
-                    &piece,
-                    game.lines,
-                    game.level,
-                    game.score,
-                    game.paused,
-                    game.game_over,
-                )
-            })
-            .unwrap();
+        ui::draw(&game);
         if game.game_over {
             sleep(Duration::from_millis(50));
             continue;
