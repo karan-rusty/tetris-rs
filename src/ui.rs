@@ -15,10 +15,10 @@ pub fn draw(game: &Game) {
         out.push_str("  PAUSED");
     }
     out.push_str("\r\n+--------------------+\r\n");
-    for y in 0..HEIGHT {
+    for (y, row) in game.board.iter().enumerate() {
         out.push('|');
-        for x in 0..WIDTH {
-            let filled = game.board[y][x] != 0 || piece.contains(&(x, y));
+        for (x, &cell) in row.iter().enumerate() {
+            let filled = cell != 0 || piece.contains(&(x as i32, y as i32));
             out.push_str(if filled { "##" } else { "  " });
         }
         out.push_str("|\r\n");

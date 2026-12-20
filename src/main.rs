@@ -42,30 +42,29 @@ fn run(cli: cli::Cli) -> Result<(), String> {
     execute!(stdout(), EnterAlternateScreen).map_err(|e| e.to_string())?;
     let mut game = Game::new(cli.seed);
     loop {
-        if event::poll(Duration::from_millis(10)).unwrap() {
-            if let Event::Key(key) = event::read().unwrap() {
-                if key.kind == KeyEventKind::Press {
-                    match key.code {
-                        KeyCode::Char('q') => break,
-                        KeyCode::Char('p') if !game.game_over => game.paused = !game.paused,
-                        KeyCode::Char('r') if game.game_over => {
-                            game.board = [[0u8; WIDTH]; HEIGHT];
-                            game.lines = 0;
-                            game.level = 1;
-                            game.score = 0;
-                            game.px = 4;
-                            game.py = 0;
-                            game.rot = 0;
-                            game.reset_bag();
-                            game.game_over = false;
-                        }
-                        KeyCode::Left => game.shift(-1),
-                        KeyCode::Right => game.shift(1),
-                        KeyCode::Down => game.soft_drop(),
-                        KeyCode::Up => game.rotate_cw(),
-                        _ => {}
-                    }
+        if event::poll(Duration::from_millis(10)).unwrap()
+            && let Event::Key(key) = event::read().unwrap()
+            && key.kind == KeyEventKind::Press
+        {
+            match key.code {
+                KeyCode::Char('q') => break,
+                KeyCode::Char('p') if !game.game_over => game.paused = !game.paused,
+                KeyCode::Char('r') if game.game_over => {
+                    game.board = [[0u8; WIDTH]; HEIGHT];
+                    game.lines = 0;
+                    game.level = 1;
+                    game.score = 0;
+                    game.px = 4;
+                    game.py = 0;
+                    game.rot = 0;
+                    game.reset_bag();
+                    game.game_over = false;
                 }
+                KeyCode::Left => game.shift(-1),
+                KeyCode::Right => game.shift(1),
+                KeyCode::Down => game.soft_drop(),
+                KeyCode::Up => game.rotate_cw(),
+                _ => {}
             }
         }
         if game.blocked() {

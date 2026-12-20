@@ -13,6 +13,8 @@ fn rotate(shape: &[(i32, i32); 4]) -> [(i32, i32); 4] {
     shape.map(|(x, y)| (-y, x))
 }
 
+const KICKS: [(i32, i32); 6] = [(0, 0), (-1, 0), (1, 0), (-2, 0), (2, 0), (0, -1)];
+
 struct Rng(u64);
 
 impl Rng {
@@ -103,9 +105,8 @@ impl Game {
         shape
     }
 
-    pub fn piece(&self) -> [(usize, usize); 4] {
-        self.shape()
-            .map(|(dx, dy)| ((self.px + dx) as usize, (self.py + dy) as usize))
+    pub fn piece(&self) -> [(i32, i32); 4] {
+        self.shape().map(|(dx, dy)| (self.px + dx, self.py + dy))
     }
     pub fn shift(&mut self, dx: i32) {
         if self.game_over {
@@ -133,8 +134,13 @@ impl Game {
         for _ in 0..=self.rot {
             turned = rotate(&turned);
         }
-        if !collides(&self.board, &turned, self.px, self.py) {
-            self.rot += 1;
+        for (kx, ky) in KICKS {
+            if !collides(&self.board, &turned, self.px + kx, self.py + ky) {
+                self.rot += 1;
+                self.px += kx;
+                self.py += ky;
+                return;
+            }
         }
     }
     pub fn blocked(&self) -> bool {
@@ -169,9 +175,10 @@ impl Game {
             self.py += 1;
             return;
         }
-        let piece = self.piece();
-        for (x, y) in piece {
-            self.board[y][x] = 1;
+        for (x, y) in self.piece() {
+            if x >= 0 && x < WIDTH as i32 && y >= 0 && y < HEIGHT as i32 {
+                self.board[y as usize][x as usize] = 1;
+            }
         }
         self.clear_lines();
         self.next_piece();

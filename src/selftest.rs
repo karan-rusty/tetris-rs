@@ -1,4 +1,3 @@
-use crate::board::{HEIGHT, WIDTH};
 use crate::game::Game;
 
 pub fn run() -> Result<usize, String> {
@@ -24,11 +23,10 @@ pub fn run() -> Result<usize, String> {
     checks += 1;
 
     let mut game = Game::new(1);
-    game.board = [[0u8; WIDTH]; HEIGHT];
-    for y in 12..16 {
-        for x in 0..WIDTH {
+    for row in &mut game.board[12..16] {
+        for (x, cell) in row.iter_mut().enumerate() {
             if x != 4 {
-                game.board[y][x] = 1;
+                *cell = 1;
             }
         }
     }
