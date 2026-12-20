@@ -1,9 +1,7 @@
 mod board;
 mod cli;
 mod game;
-mod piece;
 mod replay;
-mod score;
 mod selftest;
 mod ui;
 

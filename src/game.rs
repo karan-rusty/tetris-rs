@@ -1,8 +1,38 @@
 use crate::board::{HEIGHT, WIDTH, collides};
-use crate::piece::{SHAPES, rotate};
-use rand::SeedableRng;
-use rand::rngs::StdRng;
-use rand::seq::SliceRandom;
+
+const SHAPES: [[(i32, i32); 4]; 7] = [
+    [(0, 0), (1, 0), (2, 0), (3, 0)],
+    [(0, 0), (1, 0), (0, 1), (1, 1)],
+    [(0, 0), (-1, 1), (0, 1), (1, 1)],
+    [(0, 0), (1, 0), (-1, 1), (0, 1)],
+    [(-1, 0), (0, 0), (0, 1), (1, 1)],
+    [(0, 0), (0, 1), (1, 1), (2, 1)],
+    [(0, 0), (0, 1), (-1, 1), (-2, 1)],
+];
+fn rotate(shape: &[(i32, i32); 4]) -> [(i32, i32); 4] {
+    shape.map(|(x, y)| (-y, x))
+}
+
+struct Rng(u64);
+
+impl Rng {
+    fn new(seed: u64) -> Self {
+        Self(if seed == 0 { 0x9e3779b97f4a7c15 } else { seed })
+    }
+
+    fn next(&mut self) -> u64 {
+        let mut x = self.0;
+        x ^= x >> 12;
+        x ^= x << 15;
+        x ^= x >> 27;
+        self.0 = x;
+        x.wrapping_mul(0x2545f4914f6cdd1d)
+    }
+
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n as u64) as usize
+    }
+}
 
 pub struct Game {
     pub board: [[u8; WIDTH]; HEIGHT],
@@ -16,12 +46,12 @@ pub struct Game {
     pub paused: bool,
     pub game_over: bool,
     bag: Vec<usize>,
-    rng: StdRng,
+    rng: Rng,
 }
 
 impl Game {
     pub fn new(seed: u64) -> Self {
-        let mut rng = StdRng::seed_from_u64(seed);
+        let rng = Rng::new(seed);
         let mut game = Self {
             board: [[0u8; WIDTH]; HEIGHT],
             next: 0,
@@ -41,8 +71,12 @@ impl Game {
         game
     }
 
-    pub fn refill_bag(&mut self) {
+    fn refill_bag(&mut self) {
         self.bag = (0..SHAPES.len()).collect();
+        for i in (1..self.bag.len()).rev() {
+            let j = self.rng.below(i + 1);
+            self.bag.swap(i, j);
+        }
     }
 
     pub fn reset_bag(&mut self) {
@@ -120,7 +154,7 @@ impl Game {
             }
         }
         if cleared > 0 {
-            self.score += crate::score::points(cleared, self.level);
+            self.score += points(cleared, self.level);
             self.lines += cleared;
             self.level = self.lines / 10 + 1;
         }
@@ -156,4 +190,15 @@ impl Game {
         }
         self.tick();
     }
+}
+
+fn points(cleared: usize, level: usize) -> usize {
+    let base = match cleared {
+        1 => 100,
+        2 => 300,
+        3 => 500,
+        4 => 800,
+        _ => 0,
+    };
+    base * level
 }
