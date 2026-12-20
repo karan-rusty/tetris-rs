@@ -74,18 +74,27 @@ impl Game {
             .map(|(dx, dy)| ((self.px + dx) as usize, (self.py + dy) as usize))
     }
     pub fn shift(&mut self, dx: i32) {
+        if self.game_over {
+            return;
+        }
         let shape = self.shape();
         if !collides(&self.board, &shape, self.px + dx, self.py) {
             self.px += dx;
         }
     }
     pub fn soft_drop(&mut self) {
+        if self.game_over {
+            return;
+        }
         let shape = self.shape();
         if !collides(&self.board, &shape, self.px, self.py + 1) {
             self.py += 1;
         }
     }
     pub fn rotate_cw(&mut self) {
+        if self.game_over {
+            return;
+        }
         let mut turned = self.base();
         for _ in 0..=self.rot {
             turned = rotate(&turned);
@@ -118,6 +127,9 @@ impl Game {
     }
 
     pub fn tick(&mut self) {
+        if self.game_over {
+            return;
+        }
         let shape = self.shape();
         if !collides(&self.board, &shape, self.px, self.py + 1) {
             self.py += 1;
@@ -132,9 +144,13 @@ impl Game {
         self.rot = 0;
         self.px = 4;
         self.py = 0;
+        self.game_over = self.blocked();
     }
 
     pub fn hard_drop(&mut self) {
+        if self.game_over {
+            return;
+        }
         while !collides(&self.board, &self.shape(), self.px, self.py + 1) {
             self.py += 1;
         }

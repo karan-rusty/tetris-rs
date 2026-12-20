@@ -6,6 +6,7 @@ mod render;
 mod replay;
 mod score;
 mod selftest;
+mod ui;
 
 use board::{HEIGHT, WIDTH};
 use crossterm::{
@@ -31,7 +32,10 @@ fn main() -> anyhow::Result<()> {
     if let Some(path) = &cli.replay {
         let r = replay::load(path).map_err(anyhow::Error::msg)?;
         let game = replay::run(&r).map_err(anyhow::Error::msg)?;
-        println!("replay ok lines={} score={}", game.lines, game.score);
+        println!(
+            "replay ok lines={} score={} game_over={}",
+            game.lines, game.score, game.game_over
+        );
         return Ok(());
     }
     enable_raw_mode().unwrap();
