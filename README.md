@@ -1,5 +1,7 @@
 Terminal Tetris in Rust.
 
+![Terminal Tetris gameplay](assets/tetris.png)
+
 # Download
 
 Prebuilt Linux x86_64 binary: [latest release](https://github.com/karan-rusty/tetris-rs/releases/latest)
